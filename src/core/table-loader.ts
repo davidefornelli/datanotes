@@ -8,6 +8,7 @@ import type { DatanotesSettings } from "./settings";
 import { TABLE_META_KEYS } from "./reserved-keys";
 import type { CatalogRef } from "./metastore";
 import { generatedRefs, isLinkExpression, isTemplateExpression, parseAggregate, type Aggregate } from "./generated";
+import { calcType, isCalcExpression, parseCalc, type CalcType } from "./calc";
 import {
   COLUMNS_KEY,
   DEFAULT_NOW,
@@ -490,7 +491,29 @@ function checkGeneratedColumns(specs: readonly ColumnSpec[], known: ReadonlySet<
     }
     const agg = parseAggregate(c.generated);
     if (agg) checkAggregate(c, index, agg, specs);
+    if (isCalcExpression(c.generated)) checkCalcType(c, index, calcType(parseCalc(c.generated)));
   });
+}
+
+/** Column types that can hold what a calc expression makes. */
+const CALC_COLUMN_TYPES: Record<Exclude<CalcType, "any">, readonly string[]> = {
+  number: ["number", "integer", "string"],
+  boolean: ["boolean", "string"],
+  date: ["date", "string"],
+  text: ["string", "enum"],
+};
+
+/** A calc expression whose kind of result is known must fit the column's type. */
+function checkCalcType(c: ColumnSpec, index: number, made: CalcType): void {
+  if (made === "any") return;
+  const fits = CALC_COLUMN_TYPES[made];
+  if (fits.includes(c.type)) return;
+  const what = made === "date" ? "a date" : made === "boolean" ? "true or false" : made === "text" ? "text" : "a number";
+  throw new MalformedColumnError(
+    index,
+    `calc(…) makes ${what} here: "${c.name}" has type ${c.type}`,
+    guide(`Give "${c.name}" type ${fits.filter((t) => t !== "string").map((t) => `"${t}"`).join(" or ")}, or change the expression. Arithmetic makes numbers, comparisons and empty() make true or false, add_days() makes a date.`, "calc"),
+  );
 }
 
 /** An aggregate reads a json column (or a list of json) and makes a number: the column must hold one. */

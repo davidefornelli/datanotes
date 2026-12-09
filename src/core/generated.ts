@@ -15,6 +15,8 @@
  *   is named by the template — `link({occurred_at:YYYY-MM-DD})` with `ref` the days table links each
  *   event to its day note. The target's folder is read from the schema at write time; the target
  *   row may not exist yet (the link resolves once it is created). Empty when a placeholder is empty.
+ * - `calc(<expression>)`: arithmetic, comparisons, logic and functions on the row's values
+ *   (`calc(round(weight_kg / height_m ^ 2, 1))`, `calc(add_days(reviewed_on, interval))`); see ./calc.ts.
  * - An aggregate of a json column holding a list of objects (see {@link parseAggregate}):
  *   `count(feeds)`, `count(feeds.min)` (the items with a `min`), `sum(feeds.min)`, `avg(…)`,
  *   `min(…)`, `max(…)`, each with an optional filter on one field of the item:
@@ -24,6 +26,7 @@
 import { linkNoteName } from "./validate";
 import { formatDateTokensOrNull } from "./datetime";
 import { GuidedError, guide, type Guidance } from "./hints";
+import { calcRefs, evalCalc, isCalcExpression, parseCalc } from "./calc";
 
 export class GeneratedExpressionError extends GuidedError {
   override readonly name = "GeneratedExpressionError";
@@ -147,12 +150,13 @@ export function isLinkExpression(expr: string): boolean {
 }
 
 export function isTemplateExpression(expr: string): boolean {
-  return !isLinkExpression(expr) && expr.includes("{");
+  return !isCalcExpression(expr) && !isLinkExpression(expr) && expr.includes("{");
 }
 
 /** Columns an expression reads (throws on a malformed expression). */
 export function generatedRefs(expr: string): string[] {
   const e = expr.trim();
+  if (isCalcExpression(e)) return calcRefs(parseCalc(e));
   const agg = parseAggregate(expr);
   if (agg) return [agg.column];
   const lm = e.match(LINK_EXPR);
@@ -170,7 +174,7 @@ export function generatedRefs(expr: string): string[] {
   if (m) return [m[1]!];
   if (COLUMN_EXPR.test(e)) return [e];
   throw new GeneratedExpressionError(
-    `"${expr}" is not a generated expression: use a column, date(column)±N or a template like "{name} {surname}"`,
+    `"${expr}" is not a generated expression: use a column, date(column)±N, a template like "{name} {surname}" or calc(<expression>)`,
   );
 }
 
@@ -206,6 +210,7 @@ function display(value: unknown): string {
 export function evalGenerated(expr: string, get: (column: string) => unknown, path: string, linkFolder?: () => string | null): unknown {
   const e = expr.trim();
   const read = (col: string) => (col === "path" ? path : get(col));
+  if (isCalcExpression(e)) return evalCalc(parseCalc(e), read);
   const agg = parseAggregate(e);
   if (agg) return evalAggregate(agg, read(agg.column));
   const lm = e.match(LINK_EXPR);
