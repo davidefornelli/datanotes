@@ -30,6 +30,7 @@ export const DOCS = {
   generated: "/guides/data-quality/hand-edits.md#recompute-generated-columns-after-a-hand-edit",
   computed: "/guides/database-objects/columns.md#compute-a-column-from-other-columns",
   jsonAggregates: "/guides/database-objects/columns.md#count-and-total-the-items-of-a-json-list",
+  calc: "/guides/database-objects/columns.md#calculate-numbers-and-dates-with-calc",
   partition: "/guides/database-objects/columns.md#partition-rows-into-folders",
   filters: "/guides/read-and-write/read-and-filter.md#compare-values-with-operators",
   logical: "/guides/read-and-write/read-and-filter.md#combine-filters-with-or-and-and-not",

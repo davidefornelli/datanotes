@@ -5,6 +5,22 @@ description: "What each version of Datanotes brings, newest first, starting with
 
 This page lists each version of Datanotes, newest first. Datanotes follows [semantic versioning](https://semver.org): a major version can break what you rely on, and its notes list those changes first. The package is on [npm](https://www.npmjs.com/package/datanotes), and each version has a [GitHub release](https://github.com/davidefornelli/datanotes/releases).
 
+## 3.11.0
+
+Datanotes 3.11.0 adds `calc(…)` to generated columns: arithmetic, comparisons and functions on the row's values. No operation, argument or setting goes away.
+
+### Calculate numbers and dates with calc
+
+[Calculate numbers and dates with calc](/guides/database-objects/columns/#calculate-numbers-and-dates-with-calc) shows it at work.
+
+- **Arithmetic**: `+`, `-`, `*`, `/` and `^` on numbers and columns, with parentheses.
+- **Comparisons and logic**: `=`, `!=`, `<`, `<=`, `>`, `>=` on numbers, text, dates and date-times, with `and`, `or` and `not`.
+- **Functions**: `exp`, `ln`, `log`, `sqrt`, `pow`, `abs`, `round`, `floor`, `ceil`, `min`, `max`, `clamp`, `if`, `coalesce` and `empty`.
+- **Dates**: `days(from, to)` counts the days between two dates or date-times, and `add_days(date, n)` gives a later date.
+- **Chains**: a column reads the generated columns declared before it, so a long formula splits into steps. The tests write the FSRS-6 spaced-repetition scheduler this way and match py-fsrs.
+- **Checked types**: the engine refuses a column whose type can't hold the result, such as a number in a date column.
+- **Empty values**: an empty input, a division by zero or a result that isn't finite leaves the column empty instead of storing a wrong number.
+
 ## 3.10.0
 
 Datanotes 3.10.0 adds `row_history`, the version history of one row. No operation, argument or setting goes away.

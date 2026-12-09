@@ -106,6 +106,7 @@ export const PAGES: GuidePage[] = [
       ["columns", "Default to today’s date or the current time"],
       ["columns", "Store lists and structured values"],
       ["columns", "Compute a column from other columns"],
+      ["columns", "Calculate numbers and dates with calc"],
       ["columns", "Count and total the items of a json list"],
       ["columns", "Let the engine fill identity columns"],
       ["columns", "Partition rows into folders"],
