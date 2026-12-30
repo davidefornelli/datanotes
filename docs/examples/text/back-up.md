@@ -4,7 +4,7 @@ Time travel, undo and restores read three folders of the engine’s store, `<dat
 
 - **`journal/`**: one line per operation, with the data to undo it; `undo_migration` reads it
 - **`transaction_log/`**: the versions of each table with history; `describe_history`, `select_rows` with `version` or `timestamp`, and the restores read them
-- **`blobs/`**: the long texts that journal entries point to, stored once
+- **`blobs/`**: the long texts that journal entries point to, such as the body of a long note before and after an edit, stored once
 
 `datanotes store path` shows where the store is. The store isn’t in the vault, so the vault’s [git sync](/administration/git-sync/) never sees it. The store backup commits these folders to a repository of their own and pushes them.
 
@@ -115,7 +115,7 @@ The change feed records the tool calls of your agents, with their results. A sec
 
 ## Check the backup
 
-`datanotes status` shows the backup on its `backup` line: the cadence, the remote, the last commit and push, and what waits. A failing push makes the status `needs attention`, and the command exits with code 1.
+`datanotes status` shows the backup on its `backup` line: the cadence, the remote, the last commit and push, and what waits. When a git command fails, at a commit or at a push, the status becomes `needs attention` until that step works again. The command then exits with code 1.
 
 `POST /datanotes/status/` returns the same in `store_backup`:
 
@@ -135,6 +135,27 @@ The change feed records the tool calls of your agents, with their results. A sec
 ```
 
 The remote never shows a password or a token from its address.
+
+## When a power loss damages the repository
+
+A power loss or a frozen machine can damage the store’s git repository, and the backup then repairs it by itself. Git saves a commit as new files. The operating system can lose the newest ones and leave them empty, and from then on git can neither commit nor push.
+
+To make that rare, the backup sets `core.fsync` to `all` in the store’s repository, unless you set another value. Git then writes each file to the disk before it goes on. Git versions before 2.36 ignore the setting.
+
+When a git command fails, the backup checks the repository with `git fsck`. If the repository is damaged, the backup starts it again:
+
+1. It renames the damaged `.git` folder of the store to `.git-damaged-<time>`.
+2. It makes a new repository with the same git configuration, and commits the store as it is now.
+3. It fetches the history the remote has, joins it to the new commit and pushes.
+
+The journal, the transaction logs and the blobs stay as they are. `datanotes status` says when the backup started its repository again, until the engine restarts: `last_repair_at` in `store_backup`. You can delete the `.git-damaged` folder once the backup has pushed again.
+
+The backup leaves two cases to you, and its status shows the error with a `hint`:
+
+- **Damaged twice in 24 hours**: the backup starts its repository again at most once a day. Check the disk and its free space first
+- **A remote with other commits**: the last commit there must be a backup of the same database. Give the backup its own repository
+
+A new store never joins the history of an old one. If the store on this machine is new, [restore it from its backup](#restore-the-store-from-its-backup) first.
 
 ## Restore the store from its backup
 
@@ -187,9 +208,14 @@ The new repository starts from the store as it is now. Delete the old repository
 
 ## Keep each file under 95 MB
 
-GitHub refuses a push with a file over 100 MB, every time. The engine never writes such a file itself: it splits each checkpoint of the transaction log into files of at most 4 MB of text. So before each push, the backup looks for a file over 95 MB in the commits to push, such as one a person copied into the store. When it finds one, it doesn’t push, and doesn’t try again until the file is gone. `datanotes status` shows the backup as failing, with the file and its size, and the fix in `hint`.
+GitHub refuses a push with a file over 100 MB, every time. The engine keeps its own files far smaller:
 
-To fix it:
+- **Journal**: past 8 MB, a month goes on in a new file, such as `2026-10.part-002.jsonl`
+- **Long notes**: a note body of 8 KB or more goes to a file of its own in `blobs/bodies/`, instead of into the journal
+- **Transaction log**: a checkpoint is split into files of at most 4 MB of text
 
-1. Make the file smaller. `vacuum_table` deletes a table’s old history.
-2. Start the backup repository again, as [Keep the backup repository small](#keep-the-backup-repository-small) shows. The large file stays in the old commits until you do.
+An engine before 3.12 kept a month of the journal in one file. The first start of a newer engine splits those over 8 MB.
+
+Before each push, the backup looks for a file over 95 MB in the commits to push, such as one a person copied into the store. When it finds one, it doesn’t push. `datanotes status` shows the backup as failing, with the file, its size and the fix in `hint`.
+
+To fix it, make the file smaller, or remove it if the engine didn’t write it. `vacuum_table` deletes a table’s old history. The backup then replaces the commits that held the file, none of which it had pushed, with one commit of the store as it is now. The next push goes through.

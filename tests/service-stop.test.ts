@@ -8,6 +8,8 @@
 
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import esbuild from "esbuild";
@@ -17,6 +19,7 @@ import { storeLocation } from "../src/api/local";
 import type { GuidedError } from "../src/core/hints";
 import { parseArgs, parsePort, startService, type RunningService } from "../src/node/service";
 import { collectStatus } from "../src/node/status";
+import { STOP_FLUSH } from "../src/server/runtime";
 import { EXIT_NOT_ASKED, EXIT_NOT_RUNNING, EXIT_NOT_STOPPED, EXIT_STOPPED, formatStop, main, parseStopArgs, processAlive, stopEngine, type StopDeps } from "../src/node/stop";
 import { LOG_YAML, METASTORE } from "./helpers/db-vault";
 import { seedStoreSettings } from "./helpers/store-settings";
@@ -132,6 +135,30 @@ describe("datanotes stop: an engine in this process", () => {
     let out = "";
     expect(await main(["--vault", root, "--json"], { env: ENV, alive: aliveUntil(svc), pollMs: 20, write: (t) => (out += t) })).toBe(EXIT_STOPPED);
     expect(JSON.parse(out)).toEqual({ exit_code: 0, stopped: true, url: `http://127.0.0.1:${p}`, pid: process.pid, seconds: expect.any(Number), message: `the engine (pid ${process.pid}) stopped` });
+  });
+});
+
+describe("the engine's stop and a telemetry collector", () => {
+  it("one that takes the last logs and never answers does not hold the stop; the log files have them", async () => {
+    const mute = http.createServer((req) => void req.resume());
+    await new Promise<void>((r) => mute.listen(0, "127.0.0.1", r));
+    const was = STOP_FLUSH.ms;
+    STOP_FLUSH.ms = 200;
+    try {
+      const root = vault(0);
+      const settings = path.join(storeLocation(root)!.store, "settings.json");
+      fs.writeFileSync(settings, JSON.stringify({ ...JSON.parse(fs.readFileSync(settings, "utf8")), fileLogEnabled: true }));
+      const svc = await startService(parseArgs(["--vault", root, "--port", "0", "--watch", "poll"], {}), { ...ENV, OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${(mute.address() as AddressInfo).port}` });
+      const started = performance.now();
+      await svc.stop();
+      expect(performance.now() - started).toBeLessThan(5_000); // a request may take 10 s, and they go one after another
+      const logs = path.join(svc.store.store, "logs");
+      expect(fs.readdirSync(logs).map((f) => fs.readFileSync(path.join(logs, f), "utf8")).join("")).toContain("datanotes service started");
+    } finally {
+      STOP_FLUSH.ms = was;
+      mute.closeAllConnections();
+      await new Promise((r) => mute.close(r));
+    }
   });
 });
 

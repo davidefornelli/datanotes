@@ -228,7 +228,7 @@ export function formatStatus(r: StatusReport | { running: true; url: string; err
     "backup",
     !sb
       ? "off"
-      : `${sb.last_error ? "FAILING" : sb.enabled ? "on" : "stopped"}, every ${sb.interval_s} s, remote ${sb.remote ?? "none (commits only)"}, last commit ${sb.last_commit ? `${sb.last_commit}${sb.last_commit_at ? ` at ${sb.last_commit_at}` : ""}` : "none"}, last push ${sb.last_push_at ?? "none"}, ${plural(sb.pending_operations, "pending operation")}, ${plural(sb.pending_commits, "commit")} to push${sb.last_error ? `; last error: ${sb.last_error}${sb.next_retry_at ? ` (retry at ${sb.next_retry_at})` : ""}${sb.hint ? `; ${sb.hint}${sb.docs ? ` (${sb.docs})` : ""}` : ""}` : ""}`,
+      : `${sb.last_error ? "FAILING" : sb.enabled ? "on" : "stopped"}, every ${sb.interval_s} s, remote ${sb.remote ?? "none (commits only)"}, last commit ${sb.last_commit ? `${sb.last_commit}${sb.last_commit_at ? ` at ${sb.last_commit_at}` : ""}` : "none"}, last push ${sb.last_push_at ?? "none"}, ${plural(sb.pending_operations, "pending operation")}, ${plural(sb.pending_commits, "commit")} to push${sb.last_repair_at ? `, repository damaged and started again at ${sb.last_repair_at}` : ""}${sb.last_error ? `; last error: ${sb.last_error}${sb.next_retry_at ? ` (retry at ${sb.next_retry_at})` : ""}${sb.hint ? `; ${sb.hint}${sb.docs ? ` (${sb.docs})` : ""}` : ""}` : ""}`,
   );
   const f = r.change_feed;
   line("changes", f.running ? `feed running, last seq ${f.head}` : `feed NOT RUNNING: ${f.reason}`);

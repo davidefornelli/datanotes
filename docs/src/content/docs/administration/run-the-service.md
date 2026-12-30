@@ -193,9 +193,10 @@ The engine then stops gracefully:
 
 1. It answers new requests with status 503, and finishes the requests under way, for up to 30 seconds.
 2. It records the hand edits it has seen, and stops writing.
-3. The store backup makes its last commit and push, for up to 15 seconds.
-4. Git sync makes its last commit and push, for up to 10 seconds.
-5. It releases the lock and exits.
+3. It sends the last logs and traces to the [telemetry](/develop/telemetry/) collector, for up to 2 seconds.
+4. The store backup makes its last commit and push, for up to 15 seconds.
+5. Git sync makes its last commit and push, for up to 10 seconds.
+6. It releases the lock and exits.
 
 The engine holds its lock until git is done, so no other engine starts on the store meanwhile. A git step that runs out of time is stopped, and the next start makes it. The whole stop fits in the 60 seconds that `datanotes stop` waits.
 

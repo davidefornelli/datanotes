@@ -320,16 +320,29 @@ describe("the store backup in production", () => {
     expect(g.of("push")).toEqual([]);
     expect(git(remote, "rev-list", "--all")).toBe("");
     await b.stop();
-    // the file made small again, the backup repository started again: the push goes
-    fs.rmSync(path.join(store, ".git"), { recursive: true, force: true });
+    // the file made small again: one commit without it takes the place of those that held it
     write(store, "blobs/big.bin", "small");
     const c = new StoreBackup({ store, databaseId: ID, remote, every: 3_600_000, maxFileBytes: 2048 });
     await c.start();
     await c.idle();
-    await c.stop();
     expect(c.status).toMatchObject({ pendingCommits: 0 });
     expect(c.status.lastError).toBeUndefined();
     expect(c.status.hint).toBeUndefined();
+    expect(git(remote, "log", "--format=%s", "main")).toBe("store backup: 4 files changed");
+    expect(git(remote, "show", "main:blobs/big.bin")).toBe("small");
+    // again, after a push: what was pushed stays, and the store's other files go on
+    write(store, "blobs/more.bin", Buffer.alloc(4096, 8));
+    await c.sync();
+    write(store, "journal/2026-10.jsonl", "{}\n{}\n");
+    await c.sync();
+    expect(c.status.lastError).toMatch(/^git push refused: blobs\/more\.bin/);
+    fs.rmSync(path.join(store, "blobs", "more.bin"));
+    await c.sync();
+    expect(c.status.lastError).toBeUndefined();
+    expect(git(remote, "log", "--format=%s", "main").split("\n")).toEqual(["store backup: 1 file changed", "store backup: 4 files changed"]);
+    expect(git(remote, "show", "main:journal/2026-10.jsonl")).toBe("{}\n{}");
+    expect(git(store, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "main"));
+    await c.stop();
   }, 30_000);
 
   it("never commits without the database id", async () => {
