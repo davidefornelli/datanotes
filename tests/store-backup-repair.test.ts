@@ -234,7 +234,8 @@ describe("a power loss while git wrote", { timeout: 60_000 }, () => {
     const store = path.join(above, "store");
     fs.cpSync(k.store, store, { recursive: true });
     lose(path.join(store, ".git", "HEAD"));
-    expect(git(store, "rev-parse", "--show-toplevel")).toBe(fs.realpathSync(above)); // what git alone does
+    // what git alone does (the folder's name: Windows writes the same path in more than one way)
+    expect(path.basename(git(store, "rev-parse", "--show-toplevel"))).toBe(path.basename(above));
     const b = new StoreBackup({ store, databaseId: ID, remote: k.remote, every: 3_600_000 });
     write(store, "journal/2026-10.jsonl", "{}\n".repeat(6));
     expect(await b.once(), b.status.lastError).toBe(true);
