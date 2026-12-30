@@ -350,6 +350,14 @@ describe("splitting the files of an older engine", () => {
     expect((await journalTableMoves(v.app, v.settings)).map((m) => m.table_moves[0]!.from)).toEqual(["a.b.t0", "a.b.t1", "a.b.t2", "a.b.t3"]);
     expect((await journalTableMoves(v.app, v.settings, rename(1).migration_id)).map((m) => m.table_moves[0]!.from)).toEqual(["a.b.t1", "a.b.t2", "a.b.t3"]);
     expect(await journalTableMoves(v.app, v.settings, "no-date")).toEqual([]);
+    // the next start ends the split: the first entries stay in the file with the highest number
+    await splitJournal(v.app, v.settings);
+    expect(journal(v).slice(1).map((f) => linesIn(v, f).map((l) => l.migration_id.slice(0, 15)))).toEqual([["20260926T080002"], ["20260926T080003"], ["20260926T080001"]]);
+    expect((await journalTableMoves(v.app, v.settings)).map((m) => m.table_moves[0]!.from)).toEqual(["a.b.t0", "a.b.t1", "a.b.t2", "a.b.t3"]);
+    // an older engine goes on in the month's first file
+    fs.writeFileSync(v.abs(SEPT), `${JSON.stringify(rename(4))}\n`);
+    fs.writeFileSync(v.abs("store:journal/undated.jsonl"), `${JSON.stringify({ ...rename(9, "01"), migration_id: "old-entry" })}\n`);
+    expect((await journalTableMoves(v.app, v.settings, rename(1).migration_id)).map((m) => m.table_moves[0]!.from)).toEqual(["a.b.t1", "a.b.t2", "a.b.t3", "a.b.t4", "a.b.t9"]);
   });
 });
 

@@ -563,16 +563,21 @@ export interface JournaledTableMoves {
  */
 export async function journalTableMoves(app: App, settings: Settings, fromId?: string): Promise<JournaledTableMoves[]> {
   const from = fromId === undefined ? "" : (monthOfId(fromId) ?? UNDATED);
-  // by id: an entry in two files (a split that a crash cut short) is one operation
-  const out = new Map<string, JournaledTableMoves>();
+  // By id: an entry in two files (a split that a crash cut short) is one operation. By time in each
+  // month: its files are not always in order, after such a split or when an older engine went on in the first one
+  const months = new Map<string, Map<string, MigrationLine>>();
   for (const f of await journalFiles(app, settings)) {
-    if (partOf(f).month < from) continue;
-    for (const l of parseLines((await storeRead(app, f))!)) { // listed just now
-      if (l.type !== "migration" || !l.table_moves) continue;
-      out.set(l.migration_id, { migration_id: l.migration_id, table_moves: l.table_moves, ...(l.undoes ? { undoes: l.undoes } : {}), failed: l.failed.length > 0 });
-    }
+    const { month } = partOf(f);
+    if (month < from) continue;
+    const entries = months.get(month) ?? new Map<string, MigrationLine>();
+    months.set(month, entries);
+    for (const l of parseLines((await storeRead(app, f))!)) if (l.type === "migration" && l.table_moves) entries.set(l.migration_id, l); // listed just now
   }
-  return [...out.values()];
+  return [...months.values()].flatMap((entries) =>
+    [...entries.values()]
+      .sort((x, y) => x.executed_at.localeCompare(y.executed_at))
+      .map((l) => ({ migration_id: l.migration_id, table_moves: l.table_moves!, ...(l.undoes ? { undoes: l.undoes } : {}), failed: l.failed.length > 0 })),
+  );
 }
 
 /** Recent work, as `datanotes status` shows it. */
