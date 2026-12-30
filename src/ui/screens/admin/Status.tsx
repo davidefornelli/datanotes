@@ -42,6 +42,7 @@ interface Status {
     last_push_at?: string;
     pending_operations: number;
     pending_commits: number;
+    last_repair_at?: string;
     last_error?: string;
     hint?: string;
   } | null;
@@ -176,6 +177,7 @@ export function StatusScreen(_props: { route: Route }): JSX.Element {
                 ["Last commit", at(b.last_commit_at)],
                 ["Last push", at(b.last_push_at)],
                 ["Pending commits", String(b.pending_commits)],
+                ...(b.last_repair_at ? ([["Damaged repository started again", at(b.last_repair_at)]] as [string, string][]) : []),
                 ...(b.last_error ? ([["Error", b.last_error]] as [string, string][]) : []),
                 ...(b.hint ? ([["Hint", b.hint]] as [string, string][]) : []),
               ]}

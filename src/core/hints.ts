@@ -126,6 +126,7 @@ export const DOCS = {
   storeBackupCadence: "/guides/history/back-up.md#choose-how-often-the-backup-commits",
   storeBackupFileSize: "/guides/history/back-up.md#keep-each-file-under-95-mb",
   storeBackupSsh: "/guides/history/back-up.md#push-over-ssh",
+  storeBackupDamaged: "/guides/history/back-up.md#when-a-power-loss-damages-the-repository",
   restoreStore: "/guides/history/back-up.md#restore-the-store-from-its-backup",
   convertLog: "/start/how-it-works.md#convert-the-log-to-another-format",
 } as const;

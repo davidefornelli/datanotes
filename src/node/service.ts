@@ -47,7 +47,7 @@ import { EngineRuntime } from "../server/runtime";
 import { engineWriting, onApplied } from "../core/engine";
 import { recordDatabaseMove } from "../core/database";
 import { setBulkWriter } from "../core/vault-settle";
-import { writeJournal } from "../core/journal";
+import { splitJournal, writeJournal } from "../core/journal";
 import { METASTORE_FILE } from "../core/metastore";
 import { datanotesCommand, GitSync } from "./git-sync";
 import { gitBusy, gitDirOf } from "./git-state";
@@ -408,6 +408,19 @@ async function startOn(o: ServiceOptions, env: NodeJS.ProcessEnv, locEnv: Record
   const renames = host.vault.recoverRenames(renameTemps);
   for (const p of renames.recovered) host.vault.syncPath(p);
   if (renames.recovered.length + renames.left.length > 0) telemetry().log(renames.left.length > 0 ? "WARN" : "INFO", "datanotes finished renames a crash left half done", { recovered: renames.recovered.join(", "), left: renames.left.join(", ") });
+  // the journal files of an engine before 3.12, a month each whatever its size: split before this
+  // one writes the journal, and before the store backup commits them (it cannot push a file over
+  // 95 MB). A split that fails is tried again at the next start: the engine reads them as they are
+  try {
+    const split = await splitJournal(app, settings);
+    if (split.files > 0) {
+      const mb = (n: number) => Math.round(n / 1024 / 1024);
+      telemetry().log("INFO", "datanotes split large journal files", { files: split.files, mb_before: mb(split.before), mb_after: mb(split.after) });
+      console.log(`datanotes service: large journal files split (${split.files}, ${mb(split.before)} MB, now ${mb(split.after)} MB and the notes' long texts apart)`);
+    }
+  } catch (e) {
+    telemetry().log("WARN", "datanotes could not split large journal files", { error: messageOf(e) });
+  }
   if (opened.idAdded) {
     // listed in the journal; not undone (the store is found by the id)
     const now = new Date();

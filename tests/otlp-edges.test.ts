@@ -5,6 +5,7 @@ import { OtlpSink } from "../src/server/otlp-sink";
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 type FetchCall = { url: string; method: string; headers: Record<string, string>; body: unknown };
@@ -101,6 +102,29 @@ describe("OtlpSink: the engine's telemetry over the exporter", () => {
     await sink.flush();
     expect(calls.map((c) => c.url)).toEqual(["http://collector:4318/v1/logs"]);
     expect([sink.sent, sink.dropped]).toEqual([1, 0]);
+  });
+
+  it("a collector that takes a request and never answers: given up after 10 s, and the next batch goes", async () => {
+    const limits: number[] = [];
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      limits.push(ms);
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException("timed out", "TimeoutError")), 20);
+      return c.signal;
+    });
+    let answers = false;
+    vi.stubGlobal("fetch", (_url: string, o: RequestInit) =>
+      answers ? Promise.resolve(new Response("{}")) : new Promise((_, no) => o.signal!.addEventListener("abort", () => no(o.signal!.reason as Error))),
+    );
+    const sink = new OtlpSink(() => ({ endpoint: "http://collector:4318", serviceName: "datanotes" }));
+    sink.log("INFO", "lost");
+    await sink.flush();
+    expect(limits).toEqual([10_000]);
+    expect([sink.sent, sink.dropped]).toEqual([0, 1]);
+    answers = true;
+    sink.log("INFO", "taken");
+    await sink.flush();
+    expect([sink.sent, sink.dropped]).toEqual([1, 1]);
   });
 
   it("drops nothing and sends nothing while export is off", async () => {

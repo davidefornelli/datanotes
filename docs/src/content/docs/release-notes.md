@@ -5,6 +5,38 @@ description: "What each version of Datanotes brings, newest first, starting with
 
 This page lists each version of Datanotes, newest first. Datanotes follows [semantic versioning](https://semver.org): a major version can break what you rely on, and its notes list those changes first. The package is on [npm](https://www.npmjs.com/package/datanotes), and each version has a [GitHub release](https://github.com/davidefornelli/datanotes/releases).
 
+## 3.12.0
+
+Datanotes 3.12.0 repairs the store backup after a power loss, and keeps the journal small when you edit long notes. No operation, argument or setting goes away.
+
+### The store backup repairs itself
+
+[When a power loss damages the repository](/guides/history/back-up/#when-a-power-loss-damages-the-repository) explains it.
+
+- **Failures show**: any git command that fails, at a commit or at a push, now makes `datanotes status` report `needs attention`. Before, a damaged repository stopped the backup with no error, and each look stored new copies of the changed files in it.
+- **Git writes to the disk**: the store’s repository sets `core.fsync` to `all`, so a power loss no longer empties git’s newest files.
+- **A damaged repository starts again**: the backup sets the damaged one aside, commits the store as it is and joins the history the remote has.
+- **`last_repair_at`**: a new answer field of `status/`, in `store_backup`. It says when the backup last started its repository again.
+- **Files over 95 MB**: once you make the file smaller or remove it, the backup pushes again. You no longer start its repository again by hand.
+
+### A smaller journal
+
+[Keep each file under 95 MB](/guides/history/back-up/#keep-each-file-under-95-mb) lists the limits.
+
+- **Long notes**: a note body of 8 KB or more goes to `blobs/bodies/`, once for each version. An edit of an 840 KB note added 1.6 MB to the journal, and now adds less than 1 KB.
+- **Files of 8 MB**: past that size, a month goes on in a new file, such as `2026-10.part-002.jsonl`.
+- **Old files**: the first start splits the journal files over 8 MB. A journal of 432 MB took 4 seconds, and 46 MB were left.
+
+### Stop
+
+- **A collector that never answers**: it no longer holds the engine’s stop. The engine waits 2 seconds for it when it stops, and 10 seconds for any other request.
+
+### Before you update
+
+- **Your backup**: check the last push that `datanotes status` shows. If it’s old, the backup may have stopped after a power loss. The first start of 3.12 repairs it.
+- **Programs**: nothing changes for them.
+- **Going back to 3.11 on the same store**: 3.11 still lists every operation, but refuses to undo the ones 3.12 stored in the new way. Nothing is lost: after you update again, they undo as before.
+
 ## 3.11.0
 
 Datanotes 3.11.0 adds `calc(…)` to generated columns: arithmetic, comparisons and functions on the row's values. No operation, argument or setting goes away.

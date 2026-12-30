@@ -39,7 +39,7 @@ export interface OtlpOptions {
   maxBatch?: number;
   /** Send the buffer every this many ms (default 5000; 0: only on `flush`). */
   flushMs?: number;
-  /** POST a body; resolves on 2xx (default: fetch). `headers` include the Content-Type. */
+  /** POST a body; resolves on 2xx (default: fetch, 10 s at most). `headers` include the Content-Type. */
   send?: (url: string, body: string | Uint8Array, headers: Record<string, string>) => Promise<void>;
   now?: () => number;
 }
@@ -61,8 +61,14 @@ function attr(key: string, v: AttrValue): Record<string, unknown> | null {
 
 const attrs = (a: Record<string, AttrValue>) => Object.entries(a).map(([k, v]) => attr(k, v)).filter((x) => x !== null);
 
+/**
+ * How long a request may take, as OpenTelemetry's own exporters. Requests go one after another: a
+ * collector that takes one and never answers would hold the others, and whoever waits for a flush.
+ */
+const SEND_TIMEOUT_MS = 10_000;
+
 const fetchSend = async (url: string, body: string | Uint8Array, headers: Record<string, string>): Promise<void> => {
-  const res = await fetch(url, { method: "POST", headers, body: body as BodyInit });
+  const res = await fetch(url, { method: "POST", headers, body: body as BodyInit, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`OTLP HTTP ${res.status}`);
 };
 

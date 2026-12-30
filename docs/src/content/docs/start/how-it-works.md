@@ -164,8 +164,9 @@ The private store is a folder outside the vault, in the operating system’s fol
 The store holds these files:
 
 - **`settings.json`** and **`tokens.json`**: the engine’s settings, with the owner token, and the named tokens
-- **`journal/YYYY-MM.jsonl`**: one line per operation, with the data to undo it; undoing appends an `undone` line
+- **`journal/YYYY-MM.jsonl`**: one line per operation, with the data to undo it; undoing appends an `undone` line, and past 8 MB the month goes on in `YYYY-MM.part-002.jsonl`
 - **`blobs/your_hash.txt`**: texts of 2 KB or more, such as `metastore.yaml` before and after a change, stored once
+- **`blobs/bodies/your_hash.txt`**: note bodies of 8 KB or more, before and after an edit, stored once
 - **`transaction_log/`**, **`changes/`** and **`semantic/`**: the history of tables, the change feed and the semantic index
 - **`logs/YYYY-MM-DD.your_source.jsonl`**: the engine’s log records, when `fileLogEnabled` is on
 - **`index/vault.sqlite`**: the vault index, what the engine read from each note, so a start reads only the notes changed since; you can delete it at any time

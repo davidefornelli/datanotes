@@ -40,7 +40,7 @@ problems:
 The exit code suits scripts and monitors:
 
 - **0**: the engine is healthy
-- **1**: something needs attention, such as git sync blocked, a failing store backup push, a failing webhook, the change feed not running, hand edits breaking the rules or a refused token
+- **1**: something needs attention, such as git sync blocked, a failing store backup, a failing webhook, the change feed not running, hand edits breaking the rules or a refused token
 - **2**: no engine runs on the folder; the command then shows what the files say: the lock, stale or held by which process, the settings file and the metastore
 - **3**: an engine runs, but its status couldn’t be read: no owner token, or the engine refused or failed the request
 
@@ -53,7 +53,7 @@ To check an engine on another machine, pass `--url` and `--token`.
 - **Engine**: version, process ID, uptime, address, watch mode and folders
 - **Database**: the tables, how many keep history, the operations of the last 24 hours and the latest one
 - **Git sync**: the last commit and push, the operations waiting, and `blocked` when a conflict stops it
-- **Store backup**: in `store_backup`, the cadence, the remote without credentials, the last commit and push, what waits, and the last error; see [Back up the history](/guides/history/back-up/#check-the-backup)
+- **Store backup**: in `store_backup`, the cadence, the remote without credentials, the last commit and push, what waits, the last error, and when it last repaired its repository; see [Back up the history](/guides/history/back-up/#check-the-backup)
 - **Change feed**: whether it runs, or why not
 - **Webhooks**: each failing one, with its URL’s host and last error
 - **Tokens**: each named token with its permissions and when it was last used

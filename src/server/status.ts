@@ -49,6 +49,8 @@ export interface StoreBackupView {
   lastPush?: string;
   pendingOperations: number;
   pendingCommits: number;
+  /** When its repository was last found damaged and started again, in this run. */
+  lastRepairAt?: string;
   lastError?: string;
   nextRetry?: string;
   /** How to fix `lastError` when a person must, and where to read more. */
@@ -134,6 +136,7 @@ export interface EngineStatus {
     last_push_at?: string;
     pending_operations: number;
     pending_commits: number;
+    last_repair_at?: string;
     last_error?: string;
     next_retry_at?: string;
     hint?: string;
@@ -258,6 +261,7 @@ export async function engineStatus(i: StatusInput): Promise<EngineStatus> {
           ...(backup.lastPush ? { last_push_at: backup.lastPush } : {}),
           pending_operations: backup.pendingOperations,
           pending_commits: backup.pendingCommits,
+          ...(backup.lastRepairAt ? { last_repair_at: backup.lastRepairAt } : {}),
           ...(backup.lastError ? { last_error: backup.lastError } : {}),
           ...(backup.nextRetry ? { next_retry_at: backup.nextRetry } : {}),
           ...(backup.hint ? { hint: backup.hint } : {}),

@@ -92,6 +92,7 @@ const FULL = [
   "src/core/types-table.ts",
   "src/core/unique-index.ts",
   "src/core/url-credentials.ts",
+  "src/core/utf8.ts",
   "src/core/uuid.ts",
   "src/core/validate.ts",
   "src/core/vault-index.ts",

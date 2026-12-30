@@ -44,7 +44,7 @@ import { messageOf } from "../core/message";
 import { redactUrlCredentials } from "../core/url-credentials";
 import { runGit, type GitRunner } from "./git-sync";
 import { tightenPrivate } from "./private-files";
-import { DATABASE_ID_TRAILER, MIN_EVERY_S, parseEvery, prepareStoreRepo, redactRemote, StoreBackup } from "./store-backup";
+import { databaseIdOf, MIN_EVERY_S, parseEvery, prepareStoreRepo, redactRemote, StoreBackup } from "./store-backup";
 import type { App } from "../core/host";
 import { storeFlush } from "../core/store";
 import { convertLog, loggedTables, type ConvertedLog } from "../core/transaction-log";
@@ -434,10 +434,9 @@ async function restoreCommand(has: (name: string) => boolean, get: (name: string
     const head = await c.run(["log", "-1", "--format=%h %cI%n%B"], tmp);
     if (head.code !== 0 || !head.stdout.trim()) throw giveUp(`${shown} holds no commit: it is not a store backup`, "Name the repository the engine pushed the store to (datanotes store backup shows it).");
     const [first = "", ...body] = head.stdout.trim().split("\n");
-    // [ \t]*: an empty trailer never takes the next line's first word as the id
-    const trailer = new RegExp(`^${DATABASE_ID_TRAILER}:[ \\t]*(\\S+)`, "m").exec(body.join("\n"));
-    if (trailer && trailer[1]!.toLowerCase() !== id) {
-      throw giveUp(`${shown} is the store backup of the database ${trailer[1]}, not of this vault's database ${id}`, "Restore the vault that holds that database (its metastore.yaml has its id), or name the store backup of this one.");
+    const backedUp = databaseIdOf(body.join("\n"));
+    if (backedUp && backedUp !== id) {
+      throw giveUp(`${shown} is the store backup of the database ${backedUp}, not of this vault's database ${id}`, "Restore the vault that holds that database (its metastore.yaml has its id), or name the store backup of this one.");
     }
     // the clone takes the store's place with the claim in it: the store is never without the lock.
     // Synchronous from here to the last rename: no heartbeat writes in between

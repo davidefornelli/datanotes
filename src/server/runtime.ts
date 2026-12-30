@@ -108,6 +108,20 @@ export interface RuntimeOptions {
   settingOverrides?: Readonly<Record<string, string>>;
 }
 
+/**
+ * How long a stop waits for the collector to take the last logs and traces. One that accepts them and
+ * never answers would hold the stop until the system kills the engine. The log files are written
+ * meanwhile.
+ */
+export const STOP_FLUSH = { ms: 2000 };
+
+/** Wait for `work`, `ms` at most. */
+async function atMost(ms: number, work: Promise<unknown>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise<void>((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
+}
+
 export class EngineRuntime {
   readonly semantic: SemanticIndex;
   /** The vector index of the docs, for the hybrid search of search_docs. */
@@ -1070,10 +1084,9 @@ export class EngineRuntime {
     await this.stop();
     if (this.flushTimer) clearInterval(this.flushTimer);
     this.flushTimer = null;
-    await telemetry().flush();
-    setTelemetry(NOOP_TELEMETRY);
     if (this.tracingInstalled) installTracing(null);
     this.tracingInstalled = false;
-    await this.traces?.close();
+    await atMost(STOP_FLUSH.ms, Promise.all([telemetry().flush(), this.traces?.close()]));
+    setTelemetry(NOOP_TELEMETRY);
   }
 }
